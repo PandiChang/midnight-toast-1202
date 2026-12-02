@@ -100,7 +100,9 @@ def main():
     """Load, validate, and print the entry; return the exit status."""
     try:
         text = load_entry(ENTRY_FILE)
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
+        # A decode failure is a read failure too: the gate requires
+        # UTF-8 text, so a non-UTF-8 entry.txt is reported the same way.
         print("cannot read %s: %s" % (ENTRY_FILE.name, exc), file=sys.stderr)
         return 1
     problem = validate(text)

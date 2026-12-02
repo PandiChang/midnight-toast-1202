@@ -30,21 +30,22 @@ plain butter into something savoury and deep, the honey lands as a glossy
 sweet ribbon over it, and the salt flakes make both pop. It reads vivid
 because the contrasts are physical — a crust that shatters against a
 molten middle — and it stays a true midnight recipe: one pan, no special
-equipment, about four minutes, and every quantity is stated so a
-first-time cook cannot get it wrong. The runner-up (chili crisp peanut
-butter toast) matched it on total score but lost on inventiveness, the
-judge's higher-weighted tiebreaker; the third (crème brûlée toast) has
-the flashiest finish but asks a beginner to broil a sugar crust at
-midnight.
+equipment, about four minutes, and the butter, miso and honey quantities
+are all stated, with the salt showered to taste, so a first-time cook
+cannot get it wrong. The runner-up (chili crisp peanut butter toast)
+matched it on total score but lost on inventiveness, the judge's
+higher-weighted tiebreaker; the third (crème brûlée toast) has the
+flashiest finish but asks a beginner to broil a sugar crust at midnight.
 
 ## How it works
 
 `main.py` (Python 3 standard library only, no network) reads `entry.txt`,
 checks that it is not blank, that its length is within the 1–600
 character gate, that it carries a title line, that it names a single
-slice of bread, that its pantry
-list declares and contains at most four ingredients, and that it gives
-steps, then prints the entry to standard output. If a check fails, the
+slice of bread, that its pantry list declares and contains at most
+four ingredients, and that it gives steps, then prints the entry to
+standard output. A missing or non-UTF-8 `entry.txt` is likewise
+reported on standard error with exit code 1. If a check fails, the
 reason goes to standard error and the exit code is 1.
 
 Run it from this directory with:
