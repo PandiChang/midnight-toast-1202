@@ -1,117 +1,120 @@
-"""Print the midnight toast recipe stored in entry.txt.
+#!/usr/bin/env python3
+"""Validate and print the Midnight Toast recipe entry.
 
-Checks the entry against the contest gate (UTF-8 text of 1 to 600
-characters, not blank) and against the brief's shape (one slice of
-bread, at most four pantry ingredients, and steps), then prints it;
-any problem is reported on stderr with exit status 1.
+Reads entry.txt next to this script, checks it against the contest
+gates (1-600 characters, one slice of bread, at most four ingredients,
+complete steps), prints it on success and fails loudly otherwise.
 """
 
 import re
 import sys
 from pathlib import Path
 
-ENTRY_FILE = Path(__file__).with_name("entry.txt")
-# The recipe lives beside this script, so no path setup is needed.
-MIN_LENGTH = 1
+# Contest gate: entries must be between 1 and 600 characters long.
 MAX_LENGTH = 600
-MAX_INGREDIENTS = 4
-
-TITLE_LINE = re.compile(r"^\S.*$", re.MULTILINE)
-BREAD_LINE = re.compile(r"^Bread:\s*(.+)$", re.MULTILINE)
-INGREDIENTS_LINE = re.compile(r"^Ingredients \((\d+)\):\s*(.+)$", re.MULTILINE)
-STEPS_LINE = re.compile(r"^Steps:\s*(.+)$", re.MULTILINE | re.DOTALL)
 
 
 def load_entry(path):
-    """Return the raw text of the entry file, decoded as UTF-8."""
-    return path.read_text(encoding="utf-8")
+    """Read the entry file as UTF-8 text, raising on missing or bad bytes."""
+    return Path(path).read_text(encoding="utf-8")
 
 
 def check_not_blank(text):
-    """Return an error message if the entry is empty or only whitespace."""
+    """Return an error if the entry is empty or whitespace only."""
     if not text.strip():
-        return "entry is blank"
-    return None
+        return ["entry is blank"]
+    return []
 
 
 def check_length(text):
-    """Return an error message if the entry length is out of range."""
-    size = len(text)
-    if size < MIN_LENGTH:
-        return "entry is too short: %d characters" % size
-    if size > MAX_LENGTH:
-        return "entry is too long: %d characters (max %d)" % (size, MAX_LENGTH)
-    return None
+    """Return an error if the entry is outside the 1-600 character gate."""
+    if not 1 <= len(text) <= MAX_LENGTH:
+        return [f"entry is {len(text)} characters, must be 1-600"]
+    return []
 
 
 def check_title(text):
-    """Return an error message if the recipe carries no title line."""
-    first = text.strip().splitlines()[0] if text.strip() else ""
-    if not TITLE_LINE.match(first) or first.startswith(("Bread:", "Steps:")):
-        return "entry carries no title line"
-    return None
+    """Return an error if the first line is not a real recipe title."""
+    lines = text.splitlines()
+    first = lines[0].strip() if lines else ""
+    if not first:
+        return ["missing title line"]
+    if first.startswith("Bread:") or first.startswith("Steps:"):
+        return ["first line must be the title, not a Bread: or Steps: line"]
+    return []
 
 
 def check_bread(text):
-    """Return an error message if no single slice of bread is named."""
-    match = BREAD_LINE.search(text)
-    if match is None:
-        return "entry names no bread slice"
-    if "slice" not in match.group(1).lower():
-        return "bread line does not name a slice"
-    return None
+    """Return an error if no Bread: line names exactly one slice."""
+    for line in text.splitlines():
+        if line.startswith("Bread:"):
+            if "slice" in line:
+                return []
+            return ["Bread: line must name one slice of bread"]
+    return ["missing Bread: line"]
 
 
 def check_ingredients(text):
-    """Return an error message if the pantry list breaks the cap."""
-    match = INGREDIENTS_LINE.search(text)
-    if match is None:
-        return "entry lists no ingredients"
-    declared = int(match.group(1))
-    items = [item.strip() for item in match.group(2).split(";")]
-    items = [item for item in items if item]
-    if declared != len(items):
-        return "ingredient count says %d but lists %d" % (declared, len(items))
-    if len(items) > MAX_INGREDIENTS:
-        return "too many ingredients: %d (max %d)" % (len(items), MAX_INGREDIENTS)
-    return None
+    """Return an error if the declared count mismatches or exceeds four."""
+    for line in text.splitlines():
+        if line.startswith("Ingredients ("):
+            match = re.match(r"Ingredients \((\d+)\):\s*(.*)", line)
+            if not match:
+                return ["Ingredients line is malformed"]
+            declared = int(match.group(1))
+            items = [item.strip() for item in match.group(2).split(";") if item.strip()]
+            errors = []
+            if declared != len(items):
+                errors.append(
+                    f"Ingredients declares {declared} but lists {len(items)}"
+                )
+            if len(items) > 4:
+                errors.append(f"too many ingredients: {len(items)} (max 4)")
+            return errors
+    return ["missing Ingredients line"]
 
 
 def check_steps(text):
-    """Return an error message if the recipe gives no steps."""
-    match = STEPS_LINE.search(text)
-    if match is None or not match.group(1).strip():
-        return "entry gives no steps"
-    return None
+    """Return an error if the Steps: line is missing or empty."""
+    for line in text.splitlines():
+        if line.startswith("Steps:"):
+            if line[len("Steps:"):].strip():
+                return []
+            return ["Steps: line is empty"]
+    return ["missing Steps: line"]
 
 
 def validate(text):
-    """Run every check and return the first error found, or None."""
-    checks = (check_not_blank, check_length, check_title, check_bread,
-              check_ingredients, check_steps)
-    for check in checks:
-        problem = check(text)
-        if problem is not None:
-            return problem
-    return None
+    """Run every check and collect all failures."""
+    errors = []
+    for check in (
+        check_not_blank,
+        check_length,
+        check_title,
+        check_bread,
+        check_ingredients,
+        check_steps,
+    ):
+        errors.extend(check(text))
+    return errors
 
 
 def main():
-    """Load, validate, and print the entry; return the exit status."""
+    """Load entry.txt, validate it, print it or fail with exit code 1."""
+    entry_path = Path(__file__).resolve().parent / "entry.txt"
     try:
-        text = load_entry(ENTRY_FILE)
+        text = load_entry(entry_path)
     except (OSError, UnicodeDecodeError) as exc:
-        # A decode failure is a read failure too: the gate requires
-        # UTF-8 text, so a non-UTF-8 entry.txt is reported the same way.
-        print("cannot read %s: %s" % (ENTRY_FILE.name, exc), file=sys.stderr)
+        print(f"cannot read entry.txt: {exc}", file=sys.stderr)
         return 1
-    problem = validate(text)
-    if problem is not None:
-        print("invalid entry: %s" % problem, file=sys.stderr)
+    errors = validate(text)
+    if errors:
+        for error in errors:
+            print(f"invalid entry: {error}", file=sys.stderr)
         return 1
     print(text)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
